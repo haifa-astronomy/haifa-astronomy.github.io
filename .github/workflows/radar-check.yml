@@ -1,0 +1,19 @@
+name: radar-check
+on:
+  push:
+    branches: [radar]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Quota
+        env:
+          RADAR_KEY: ${{ secrets.RADAR_KEY }}
+        run: |
+          if [ -z "$RADAR_KEY" ]; then echo "key: not set yet"; exit 0; fi
+          curl -sS -m 30 -A "HaifaAstronomy/1.0 (+https://haifa-astronomy.github.io)" \
+            -H "Authorization: Bearer $RADAR_KEY" -w '\nHTTP %{http_code}\n' \
+            https://api.lastzradar.com/v1/quota
