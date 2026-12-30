@@ -3,17 +3,20 @@ on:
   push:
     branches: [radar]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  check:
+  read:
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     steps:
-      - name: Quota
+      - uses: actions/checkout@v4
+      - name: Read
         env:
           RADAR_KEY: ${{ secrets.RADAR_KEY }}
+        run: python3 radar/fetch.py 94
+      - name: Save
         run: |
-          if [ -z "$RADAR_KEY" ]; then echo "key: not set yet"; exit 0; fi
-          curl -sS -m 30 -A "HaifaAstronomy/1.0 (+https://haifa-astronomy.github.io)" \
-            -H "Authorization: Bearer $RADAR_KEY" -w '\nHTTP %{http_code}\n' \
-            https://api.lastzradar.com/v1/quota
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add radar/data.json.gz && git commit -qm "Data" && git push -q
