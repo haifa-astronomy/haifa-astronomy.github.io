@@ -1,0 +1,34 @@
+name: Gift codes
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: gift-codes
+jobs:
+  codes:
+    if: github.repository == 'haifa-astronomy/haifa-astronomy.github.io'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the lists and renew codes.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 -I radar/codes.py
+          cp codes.json /tmp/codes.json
+          for i in 1 2 3; do
+            git fetch -q --depth 1 origin main && git reset -q --hard origin/main
+            cp /tmp/codes.json codes.json
+            git add codes.json
+            git diff --cached --quiet && exit 0
+            git commit -qm "Gift codes"
+            if git push -q origin HEAD:main; then gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent || echo "build not requested"; exit 0; fi
+            sleep 10
+          done
+          exit 1

@@ -1,0 +1,45 @@
+name: Fresh numbers
+on:
+  schedule:
+    - cron: '50 2 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pages: write
+concurrency: fresh-numbers
+jobs:
+  update:
+    if: github.repository == 'haifa-astronomy/haifa-astronomy.github.io'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read
+        env:
+          RADAR_KEY: ${{ secrets.RADAR_KEY }}
+        run: python3 radar/fetch.py
+      - name: Put into the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp radar/data.json.gz radar/source.json /tmp/
+          for i in 1 2 3; do
+            git fetch -q --depth 1 origin main && git reset -q --hard origin/main
+            cp /tmp/data.json.gz /tmp/source.json radar/
+            python3 -I radar/week.py . in || echo 'week not read'
+            python3 -I radar/apply.py . radar/data.json.gz radar/source.json
+            python3 -I radar/week.py . out || echo 'week not renewed'
+            python3 -I radar/flags.py . || echo 'flags not changed'
+            python3 -I radar/news.py . || echo 'news not renewed'
+            python3 -I radar/flags.py . || echo 'flags not changed'
+            git add -A full news radar/data.json.gz radar/source.json radar/news.json.xz radar/week.json.xz
+            git diff --cached --quiet && exit 0
+            git commit -qm "Fresh numbers"
+            if git push -q origin HEAD:main; then gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent || echo "build not requested"; exit 0; fi
+            sleep 10
+          done
+          exit 1
